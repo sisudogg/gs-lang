@@ -368,9 +368,9 @@ impl Node {
             if let Some(code) = self.rule.get(i) {
                 match code {
                     //basic codes
-                    0x00 => {println!("pass")},
-                    0x01 => {; println!("break"); break; }
-                    0x02 => {self.stack.push(0); println!("PSH0")}
+                    0x00 => {},
+                    0x01 => {break; }
+                    0x02 => {self.stack.push(0);}
                     
                     //arithmetic
                     0x10 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a + b);}, //add
