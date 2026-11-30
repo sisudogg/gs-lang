@@ -373,38 +373,38 @@ impl Node {
                     0x02 => {self.stack.push(0); println!("PSH0")}
                     
                     //arithmetic
-                    0x10 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a + b); println!("add") }, //add
-                    0x11 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a - b); println!("sub") }, //sub
-                    0x12 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a * b); println!("mul") }, //mul
-                    0x13 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a / b); println!("div") }, //div
+                    0x10 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a + b);}, //add
+                    0x11 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a - b);}, //sub
+                    0x12 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a * b);}, //mul
+                    0x13 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a / b);}, //div
 
                     //bitwise
-                    0x14 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a & b); println!("andB") }, //andB
-                    0x15 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a | b); println!("orB") }, //orB
-                    0x16 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a ^ b); println!("xorB") }, //xorB
+                    0x14 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a & b);}, //andB
+                    0x15 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a | b);}, //orB
+                    0x16 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a ^ b);}, //xorB
                     0x17 => { let a = self.stack.pop()?; self.stack.push(!a) }, //notB
 
                     //bitshift
-                    0x18 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a << b % 64); println!("shL") }, //shL
-                    0x19 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a >> b % 64); println!("shR") }, //shR
+                    0x18 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a << b % 64);}, //shL
+                    0x19 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a >> b % 64);}, //shR
 
                     //stack manipulation
-                    0x20 => { self.stack.push(*self.rule.get(i+1)?); i += 1; println!("push")} //push
-                    0x21 => { self.stack.pop(); println!("pop") } //pop
-                    0x22 => { let a = self.stack.pop()?; self.stack.push(a); self.stack.push(a); println!("dup")} //dup
-                    0x23 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a); self.stack.push(b); println!("swap")} //swap
+                    0x20 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
+                    0x21 => { self.stack.pop()?;} //pop
+                    0x22 => { let a = self.stack.pop()?; self.stack.push(a); self.stack.push(a)} //dup
+                    0x23 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a); self.stack.push(b)} //swap
 
                     //control flow            
-                    0x40 => { i = *self.rule.get(i+1)? as usize; println!("jmp") }, //jmp
-                    0x41 => { if self.stack.pop()? == 0 { i = *self.rule.get(i+1)? as usize; }; println!("jz") }, //jz
-                    0x42 => {ret.push(i); i = self.rule[i+1] as usize; println!("call")  }, //call
-                    0x43 => { i = ret.pop()?; println!("ret") }, //return
+                    0x40 => { i = *self.rule.get(i+1)? as usize}, //jmp
+                    0x41 => { if self.stack.pop()? == 0 { i = *self.rule.get(i+1)? as usize; }}, //jz
+                    0x42 => {ret.push(i); i = self.rule[i+1] as usize}, //call
+                    0x43 => { i = ret.pop()?}, //return
 
                     //Labels and variables
-                    0x44 => {; println!("label")}, //label
-                    0x45 => {i += 1; println!("var")}, //var //don't execute data of var
-                    0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1; println!("pushvar")}, //push variable to stack
-                    0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1; println!("popvar")} //pop and write to variable
+                    0x44 => {}, //label
+                    0x45 => {i += 1;}, //var //don't execute data of var
+                    0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
+                    0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
