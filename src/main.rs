@@ -275,8 +275,9 @@ impl Parser {
 
             "LABEL" => {output.push(0x44);}, //{if let Some(val) = self.labels.get_mut(instructions[1]) {*val = self.binary.len() as u64}; output.push(0x44)},
             "VAR" => {output.push(0x45); output.push(0x00);}, //{if let Some(val) = self.variables.get_mut(instructions[1]) {*val = self.binary.len() as u64}; output.push(0x45); output.push(0x00);},
-            "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}}
+            "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}},
             "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}},
+            "FRAME" => {}, //multi-address holding site--struct, more dense variables
 
             "PRINT64" => {output.push(0x50)},
             "PRINT8X8" => {output.push(0x51)},
@@ -405,6 +406,7 @@ impl Node {
                     0x45 => {i += 1;}, //var //don't execute data of var
                     0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
+                    0x48 => {i += *self.rule.get(i + 1)? as usize}, //frame
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
