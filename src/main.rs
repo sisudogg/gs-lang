@@ -284,6 +284,7 @@ impl Parser {
             "PRINTC64" => {output.push(0x52)},
             "PRINTC8X8" => {output.push(0x53)},
             "NEWLINE" => {output.push(0x54)},
+            "INPUT" => {output.push(0x55)},
 
             _ => { output.push(0x00) }
         }
@@ -406,7 +407,9 @@ impl Node {
                     0x45 => {i += 1;}, //var //don't execute data of var
                     0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
-                    0x48 => {i += *self.rule.get(i + 1)? as usize}, //frame
+                    //0x48 => {i += *self.rule.get(i + 1)? as usize}, //frame
+                    //0x49 => {self.stack.push(self.rule.get(*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)?)?)}, //frame get
+                    //0x50 => {let (a,b) = (*self.rule.get(i+1)?, *self.rule.get(i+2)?); self.rule[(a+b) as usize] = self.stack.pop()?}, //frame write
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
@@ -416,6 +419,7 @@ impl Node {
                     0x52 => {},
                     0x53 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes { println!("{}", char::from(num))}},
                     0x54 => println!(),
+                    //0x55 => {self.stack.push()} //read chars from stdio
 
 
                     42000000 => {self.flash(); break;},
