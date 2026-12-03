@@ -101,8 +101,6 @@ struct Parser {
     variables: HashMap<String, u64>,
     offset: u64,
     frames: HashMap<String, (u64, u64)>,
-    source: Vec<String>,
-    functions: Vec<String>,
 }
 
 impl Parser {
@@ -114,8 +112,6 @@ impl Parser {
             variables: HashMap::new(),
             offset: 0,
             frames: HashMap::new(),
-            source: vec![],
-            functions: vec![],
         }
     }
 
@@ -162,15 +158,6 @@ impl Parser {
         self.variables.clone()
     }
 
-    pub fn load_source(&mut self, filename: &String) -> Result<(), Box<dyn std::error::Error>> {
-        let mut outfile = filename.clone();
-        outfile.push_str(".c");
-        let mut outfile = File::open(outfile)?;
-        let mut output = String::new();
-        outfile.read_to_string(&mut output)?;
-        self.source.push(output);
-        Ok(())
-    }
 
 
     fn load_labels(&mut self, dict: HashMap<String, u64>) {
@@ -437,7 +424,7 @@ impl Node {
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
                     0x48 => {i += *self.rule.get(i + 1)? as usize; i += 1}, //frame
                     0x49 => {self.stack.push(*self.rule.get((*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)?) as usize)?); i += 2;}, //frame get
-                    0x4A => {let a= (*self.rule.get(i+1)? + *self.rule.get(i+2)?) as usize; self.rule[a] = self.stack.pop()?}, //frame write
+                    0x4A => {let a = (*self.rule.get(i+1)? + *self.rule.get(i+2)?) as usize; self.rule[a] = self.stack.pop()?}, //frame write
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
