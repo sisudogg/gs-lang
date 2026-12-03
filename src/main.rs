@@ -100,6 +100,7 @@ struct Parser {
     assembly: String,
     variables: HashMap<String, u64>,
     offset: u64,
+    frames: HashMap<String, (u64, u64)>,
     source: Vec<String>,
     functions: Vec<String>,
 }
@@ -112,6 +113,7 @@ impl Parser {
             assembly: String::new(),
             variables: HashMap::new(),
             offset: 0,
+            frames: HashMap::new(),
             source: vec![],
             functions: vec![],
         }
@@ -141,9 +143,14 @@ impl Parser {
         let mut variable_name = filename.clone();
         variable_name.push_str(".var");
         let variable_dict: HashMap<String, u64> = load_file(variable_name, 0)?;
+
+        let mut frame_name = filename.clone();
+        frame_name.push_str(".frame");
+        let frame_dict: HashMap<String, (u64, u64)> = load_file(frame_name, 0)?;
         
-        self.load_labels(label_dict)?;
+        self.load_labels(label_dict);
         self.load_variables(variable_dict);
+        self.load_frames(frame_dict);
         Ok(())
     }
 
@@ -166,7 +173,7 @@ impl Parser {
     }
 
 
-    fn load_labels(&mut self, dict: HashMap<String, u64>) -> Result<(), Box<dyn std::error::Error>> {
+    fn load_labels(&mut self, dict: HashMap<String, u64>) {
         let binding = dict.clone();
         let keys = binding.keys();
         for key in keys {
@@ -175,7 +182,6 @@ impl Parser {
             };
         }
         self.labels.extend(dict.into_iter());
-        Ok(())
     }
 
     fn load_variables(&mut self, dict: HashMap<String, u64>) {
@@ -189,10 +195,21 @@ impl Parser {
         self.variables.extend(dict.into_iter());
     }
 
+    fn load_frames(&mut self, dict: HashMap<String, (u64, u64)>) {
+        let binding = dict.clone();
+        let keys = binding.keys();
+        for key in keys {
+            if let Some(val) = self.frames.get_mut(key) {
+                val.0 += self.offset;
+            };
+        }
+        self.frames.extend(dict.into_iter());
+    }
+
     pub fn assemble(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let read: Vec<String> = self.assembly.split('\n').map(|s| s.to_string()).collect();
         let lines: Vec<&str> = read.iter().map(|s| s.as_str()).collect();
-        self.preprocess();
+        self.preprocess()?;
         for line in lines {
             self.parse(line)?;
         }
@@ -223,7 +240,7 @@ impl Parser {
         Ok(())
     }
 
-    fn preprocess(&mut self) {
+    fn preprocess(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let mut length = self.binary.len();
         for line in self.assembly.split("\n") {
             let instructions: Vec<&str> = line.split(' ').collect();
@@ -237,8 +254,17 @@ impl Parser {
             else if instructions[0] == "PUSH" || instructions[0] == "JMP" || instructions[0] == "JZ" || instructions[0] == "CALL" || instructions[0] == "PUSHVAR" || instructions[0] == "POPVAR" {
                 length += 1
             }
+            else if instructions[0] == "GETFRAME" || instructions[0] == "SETFRAME" {
+                length += 2;
+            }
+            else if instructions[0] == "FRAME" {
+                length += 1;
+                self.frames.insert(instructions[1].to_string(), (length as u64, instructions[2].parse::<u64>()?));
+                length += instructions[2].parse::<usize>()?;
+            }
             length += 1;
         }
+        Ok(())
     }
 
     pub fn parse(&mut self, line: &str) -> Result<(), Box<dyn std::error::Error>> {
@@ -277,7 +303,9 @@ impl Parser {
             "VAR" => {output.push(0x45); output.push(0x00);}, //{if let Some(val) = self.variables.get_mut(instructions[1]) {*val = self.binary.len() as u64}; output.push(0x45); output.push(0x00);},
             "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}},
             "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}},
-            "FRAME" => {}, //multi-address holding site--struct, more dense variables
+            "FRAME" => {output.push(0x48); output.push(instructions[1].parse::<u64>()?); for _ in 0..instructions[1].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
+            "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0)}, //reads a value from the frame with name [1] at position [2]
+            "SETFRAME" => {}, //writes a value to the frame with name [1] at position [2]
 
             "PRINT64" => {output.push(0x50)},
             "PRINT8X8" => {output.push(0x51)},
@@ -407,9 +435,9 @@ impl Node {
                     0x45 => {i += 1;}, //var //don't execute data of var
                     0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
-                    //0x48 => {i += *self.rule.get(i + 1)? as usize}, //frame
-                    //0x49 => {self.stack.push(self.rule.get(*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)?)?)}, //frame get
-                    //0x50 => {let (a,b) = (*self.rule.get(i+1)?, *self.rule.get(i+2)?); self.rule[(a+b) as usize] = self.stack.pop()?}, //frame write
+                    0x48 => {i += *self.rule.get(i + 1)? as usize; i += 1}, //frame
+                    0x49 => {self.stack.push(*self.rule.get((*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)?) as usize)?); i += 2;}, //frame get
+                    0x4A => {let a= (*self.rule.get(i+1)? + *self.rule.get(i+2)?) as usize; self.rule[a] = self.stack.pop()?}, //frame write
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
