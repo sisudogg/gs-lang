@@ -304,8 +304,8 @@ impl Parser {
             "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}},
             "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}},
             "FRAME" => {output.push(0x48); output.push(instructions[1].parse::<u64>()?); for _ in 0..instructions[1].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
-            "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0)}, //reads a value from the frame with name [1] at position [2]
-            "SETFRAME" => {}, //writes a value to the frame with name [1] at position [2]
+            "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //reads a value from the frame with name [1] at position [2]
+            "SETFRAME" => {output.push(0x4A); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //writes a value to the frame with name [1] at position [2]
 
             "PRINT64" => {output.push(0x50)},
             "PRINT8X8" => {output.push(0x51)},
