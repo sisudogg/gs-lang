@@ -276,10 +276,23 @@ impl Parser {
             "SHL" => output.push(0x18),
             "SHR" => output.push(0x19),
 
-            "PUSH" => {output.push(0x20); output.push(instructions[1].parse::<u64>()?)},
-            "POP" => output.push(0x21),
-            "DUP" => output.push(0x22),
-            "SWAP" => output.push(0x23),
+            "FADD" => {output.push(0x1A)},
+            "FSUB" => {output.push(0x1B)},
+            "FMUL" => {output.push(0x1C)},
+            "FDIV" => {output.push(0x1D)},
+
+            "ITOF" => output.push(0x1E),
+            "FTOI" => output.push(0x1F),
+
+            "SADD" => output.push(0x20),
+            "SSUB" => output.push(0x21),
+            "SMUL" => output.push(0x22),
+            "SDIV" => output.push(0x23),
+
+            "PUSH" => {output.push(0x30); output.push(instructions[1].parse::<u64>()?)},
+            "POP" => output.push(0x31),
+            "DUP" => output.push(0x32),
+            "SWAP" => output.push(0x33),
 
             "JMP" => {output.push(0x40); output.push(self.labels[instructions[1]])},
             "JZ" => {output.push(0x41); output.push(self.labels[instructions[1]])},
@@ -293,6 +306,7 @@ impl Parser {
             "FRAME" => {output.push(0x48); output.push(instructions[1].parse::<u64>()?); for _ in 0..instructions[1].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
             "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //reads a value from the frame with name [1] at position [2]
             "SETFRAME" => {output.push(0x4A); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //writes a value to the frame with name [1] at position [2]
+
 
             "PRINT64" => {output.push(0x50)},
             "PRINT8X8" => {output.push(0x51)},
@@ -405,11 +419,29 @@ impl Node {
                     0x18 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a << b % 64);}, //shL
                     0x19 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a >> b % 64);}, //shR
 
+                    //floating-point arithmetic
+                    0x1A => { let a = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); let b = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); self.stack.push(u64::from_ne_bytes((a+b).to_ne_bytes()))}, //float add
+                    0x1B => { let a = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); let b = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); self.stack.push(u64::from_ne_bytes((a-b).to_ne_bytes()))}, //float sub
+                    0x1C => { let a = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); let b = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); self.stack.push(u64::from_ne_bytes((a*b).to_ne_bytes()))}, //float mul
+                    0x1D => { let a = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); let b = f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()); self.stack.push(u64::from_ne_bytes((a/b).to_ne_bytes()))}, //float div
+
+                    //float <--> int conversions
+                    0x1E => { let a = self.stack.pop()?; self.stack.push(u64::from_ne_bytes((a as f64).to_ne_bytes())) },
+                    0x1F => { let a = self.stack.pop()?; self.stack.push(a as u64) },
+
+                    //simd-ish: operates on arrays of 8u8
+                    0x20 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] + b[i]}; out}))}, //8u8 add
+                    0x21 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] - b[i]}; out}))}, //8u8 sub
+                    0x22 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] * b[i]}; out}))}, //8u8 mul
+                    0x23 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] / b[i]}; out}))}, //8u8 div
+
+                    
+
                     //stack manipulation
-                    0x20 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
-                    0x21 => { self.stack.pop()?;} //pop
-                    0x22 => { let a = self.stack.pop()?; self.stack.push(a); self.stack.push(a)} //dup
-                    0x23 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a); self.stack.push(b)} //swap
+                    0x30 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
+                    0x31 => { self.stack.pop()?;} //pop
+                    0x32 => { let a = self.stack.pop()?; self.stack.push(a); self.stack.push(a)} //dup
+                    0x33 => { let a = self.stack.pop()?; let b = self.stack.pop()?; self.stack.push(a); self.stack.push(b)} //swap
 
                     //control flow            
                     0x40 => { i = *self.rule.get(i+1)? as usize}, //jmp
@@ -434,6 +466,7 @@ impl Node {
                     0x52 => {},
                     0x53 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes { println!("{}", char::from(num))}},
                     0x54 => println!(),
+                    0x55 => {}, //print all of frame's contents
                     //0x55 => {self.stack.push()} //read chars from stdio
 
 
@@ -464,5 +497,4 @@ impl Node {
         self.forward(out_vec)
     }
 }
-
 
