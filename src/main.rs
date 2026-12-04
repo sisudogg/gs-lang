@@ -258,62 +258,79 @@ impl Parser {
         let instructions: Vec<&str> = line.split(' ').collect();
         let mut output: Vec<u64> = vec![];
         match instructions[0] {
-            "SKIP" => output.push(0x00),
-            "HALT" => output.push(0x01),
-            "HLT" => output.push(0x01),
-            "PSH0" => output.push(0x02),
+            "SKIP" => output.push(0x00), //does nothing
+            "HALT" => output.push(0x01), //halts program
+            "HLT" => output.push(0x01), //same, incase different convention assumed
+            "PSH0" => output.push(0x02), //just add zero
 
-            "ADD" => output.push(0x10),
-            "SUB" => output.push(0x11),
-            "MUL" => output.push(0x12),
-            "DIV" => output.push(0x13),
+            "ADD" => output.push(0x10), //u64 addition
+            "SUB" => output.push(0x11), //u64 subtraction
+            "MUL" => output.push(0x12), //u64 multiply
+            "DIV" => output.push(0x13), //u64 division
 
-            "AND" => output.push(0x14),
-            "OR" => output.push(0x15),
-            "XOR" => output.push(0x16),
-            "NOT" => output.push(0x17),
+            "AND" => output.push(0x14), //bitwise and, use for simd and u64
+            "OR" => output.push(0x15), //bitwise or, use for simd and u64
+            "XOR" => output.push(0x16), //bitwise xor, use for simd and u64
+            "NOT" => output.push(0x17), //bitwise not, use for simd and u64
 
-            "SHL" => output.push(0x18),
-            "SHR" => output.push(0x19),
+            "SHL" => output.push(0x18), //bitshift for u64
+            "SHR" => output.push(0x19), //bitshift for u64
 
+            //floating point math; treats u64 on stack as a set
+            //of bytes that make up an f64 in memory
             "FADD" => {output.push(0x1A)},
             "FSUB" => {output.push(0x1B)},
             "FMUL" => {output.push(0x1C)},
             "FDIV" => {output.push(0x1D)},
 
-            "ITOF" => output.push(0x1E),
-            "FTOI" => output.push(0x1F),
+            //convert u64 to equivalent f64 and f64 to closest u64
+            //always stored as u64 on stack or in var, make sure to convert
+            "ITOF" => output.push(0x1E), //int to float
+            "FTOI" => output.push(0x1F), //float to int
 
+            //'simd' instructions; no conversion, 8u8 arrays
             "SADD" => output.push(0x20),
             "SSUB" => output.push(0x21),
             "SMUL" => output.push(0x22),
             "SDIV" => output.push(0x23),
 
-            "PUSH" => {output.push(0x30); output.push(instructions[1].parse::<u64>()?)},
-            "POP" => output.push(0x31),
-            "DUP" => output.push(0x32),
-            "SWAP" => output.push(0x33),
+            //Shifts, change element around (8u8)
+            "SSHR" => output.push(0x24),
+            "SSHL" => output.push(0x25),
+            "SFLP" => output.push(0x26),
 
-            "JMP" => {output.push(0x40); output.push(self.labels[instructions[1]])},
-            "JZ" => {output.push(0x41); output.push(self.labels[instructions[1]])},
-            "CALL" => {output.push(0x42); output.push(self.labels[instructions[1]])},
-            "RET" => output.push(0x43),
+            //this block is the same as the u64 ops because bit positions are (roughly) equivalent
+            "SAND" => output.push(0x14),
+            "SOR" => output.push(0x15),
+            "SXOR" => output.push(0x16),
+            "SNOT" => output.push(0x17),
 
-            "LABEL" => {output.push(0x44);}, //{if let Some(val) = self.labels.get_mut(instructions[1]) {*val = self.binary.len() as u64}; output.push(0x44)},
-            "VAR" => {output.push(0x45); output.push(0x00);}, //{if let Some(val) = self.variables.get_mut(instructions[1]) {*val = self.binary.len() as u64}; output.push(0x45); output.push(0x00);},
-            "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}},
-            "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}},
+            //stack manipulation
+            "PUSH" => {output.push(0x30); output.push(instructions[1].parse::<u64>()?)}, //push hardcoded
+            "POP" => output.push(0x31), //just delete the value
+            "DUP" => output.push(0x32), //copy value
+            "SWAP" => output.push(0x33), //swap top two values
+
+            "JMP" => {output.push(0x40); output.push(self.labels[instructions[1]])}, //unconditional jump
+            "JZ" => {output.push(0x41); output.push(self.labels[instructions[1]])}, //conditional jump
+            "CALL" => {output.push(0x42); output.push(self.labels[instructions[1]])}, //call a label, push address of next to call stack
+            "RET" => output.push(0x43), //pop value from call stack and jump back to caller
+
+            "LABEL" => {output.push(0x44);}, //label marker: no execution, just a placeholder to jump to
+            "VAR" => {output.push(0x45); output.push(0x00);}, //variable header; always inits vars to zero
+            "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}}, //push a value stored in a variable to the stack
+            "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}}, //save the top value of the stack to a variable
             "FRAME" => {output.push(0x48); output.push(instructions[1].parse::<u64>()?); for _ in 0..instructions[1].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
             "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //reads a value from the frame with name [1] at position [2]
             "SETFRAME" => {output.push(0x4A); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //writes a value to the frame with name [1] at position [2]
 
 
-            "PRINT64" => {output.push(0x50)},
-            "PRINT8X8" => {output.push(0x51)},
-            "PRINTC64" => {output.push(0x52)},
-            "PRINTC8X8" => {output.push(0x53)},
-            "NEWLINE" => {output.push(0x54)},
-            "INPUT" => {output.push(0x55)},
+            "PRINT64" => {output.push(0x50)}, //prints u64
+            "PRINT8X8" => {output.push(0x51)}, //prints 8u8
+            "PRINTC64" => {output.push(0x52)}, //prints a 64-bit unicode char, probably will fail
+            "PRINTC8X8" => {output.push(0x53)}, //prints 8 characters from 8u8
+            "NEWLINE" => {output.push(0x54)}, //prints a return char
+            "PRINTF" => {output.push(0x55)}, //prints a floating point num
 
             _ => { output.push(0x00) }
         }
@@ -435,7 +452,10 @@ impl Node {
                     0x22 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] * b[i]}; out}))}, //8u8 mul
                     0x23 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] / b[i]}; out}))}, //8u8 div
 
-                    
+                    //simd-ish reorder
+                    0x24 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i+1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
+                    0x25 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i-1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
+                    0x26 => { let mut a = self.stack.pop()?.to_le_bytes(); a.reverse(); self.stack.push(u64::from_le_bytes(a))},
 
                     //stack manipulation
                     0x30 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
@@ -466,7 +486,7 @@ impl Node {
                     0x52 => {},
                     0x53 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes { println!("{}", char::from(num))}},
                     0x54 => println!(),
-                    0x55 => {}, //print all of frame's contents
+                    0x55 => {print!("{}", self.stack.pop()? as f64)}, //print floating point number
                     //0x55 => {self.stack.push()} //read chars from stdio
 
 
