@@ -320,7 +320,7 @@ impl Parser {
             "VAR" => {output.push(0x45); output.push(0x00);}, //variable header; always inits vars to zero
             "PUSHVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x46); output.push(*val)}}, //push a value stored in a variable to the stack
             "POPVAR" => {if let Some(val) = self.variables.get(instructions[1]) {output.push(0x47); output.push(*val)}}, //save the top value of the stack to a variable
-            "FRAME" => {output.push(0x48); output.push(instructions[1].parse::<u64>()?); for _ in 0..instructions[1].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
+            "FRAME" => {output.push(0x48); output.push(instructions[2].parse::<u64>()?); for _ in 0..instructions[2].parse::<u64>()? {output.push(0)}}, //multi-address holding site--struct, more dense variables
             "GETFRAME" => {output.push(0x49); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //reads a value from the frame with name [1] at position [2]
             "SETFRAME" => {output.push(0x4A); output.push(self.frames.get(instructions[1]).ok_or("Error")?.0); output.push(instructions[2].parse::<u64>()?) }, //writes a value to the frame with name [1] at position [2]
 
@@ -474,7 +474,7 @@ impl Node {
                     0x45 => {i += 1;}, //var //don't execute data of var
                     0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
-                    0x48 => {i += *self.rule.get(i + 1)? as usize; i += 1}, //frame
+                    0x48 => {i += *self.rule.get(i + 1)? as usize; i += 1; println!("{}", i )}, //frame
                     0x49 => {self.stack.push(*self.rule.get((*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)?) as usize)?); i += 2;}, //frame get
                     0x4A => {let a = (*self.rule.get(i+1)? + *self.rule.get(i+2)?) as usize; self.rule[a] = self.stack.pop()?}, //frame write
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
