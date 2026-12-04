@@ -298,6 +298,7 @@ impl Parser {
             "SSHR" => output.push(0x24),
             "SSHL" => output.push(0x25),
             "SFLP" => output.push(0x26),
+            "SSUM" => output.push(0x27),
 
             //this block is the same as the u64 ops because bit positions are equivalent for aligned values
             "SAND" => output.push(0x14),
@@ -460,6 +461,7 @@ impl Node {
                     0x24 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i+1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
                     0x25 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i-1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
                     0x26 => { let mut a = self.stack.pop()?.to_le_bytes(); a.reverse(); self.stack.push(u64::from_le_bytes(a))},
+                    0x27 => { let a = self.stack.pop()?.to_le_bytes().iter().sum(); self.stack.push(a)}
 
                     //stack manipulation
                     0x30 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
