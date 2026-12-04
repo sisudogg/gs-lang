@@ -299,7 +299,7 @@ impl Parser {
             "SSHL" => output.push(0x25),
             "SFLP" => output.push(0x26),
 
-            //this block is the same as the u64 ops because bit positions are (roughly) equivalent
+            //this block is the same as the u64 ops because bit positions are equivalent for aligned values
             "SAND" => output.push(0x14),
             "SOR" => output.push(0x15),
             "SXOR" => output.push(0x16),
@@ -310,6 +310,10 @@ impl Parser {
             "POP" => output.push(0x31), //just delete the value
             "DUP" => output.push(0x32), //copy value
             "SWAP" => output.push(0x33), //swap top two values
+
+            //alternate type pushing, compile-time only differences
+            "PUSHF" => {output.push(0x30 /*0x34*/); output.push(u64::from_ne_bytes(instructions[1].parse::<f64>()?.to_ne_bytes()))}
+            "PUSHS" => {output.push(0x30 /*0x35*/); output.push(u64::from_be_bytes([instructions[1].parse::<u8>()?, instructions[2].parse::<u8>()?, instructions[3].parse::<u8>()?, instructions[4].parse::<u8>()?, instructions[5].parse::<u8>()?, instructions[6].parse::<u8>()?, instructions[7].parse::<u8>()?, instructions[8].parse::<u8>()?]))}
 
             "JMP" => {output.push(0x40); output.push(self.labels[instructions[1]])}, //unconditional jump
             "JZ" => {output.push(0x41); output.push(self.labels[instructions[1]])}, //conditional jump
@@ -486,7 +490,7 @@ impl Node {
                     0x52 => {},
                     0x53 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes { println!("{}", char::from(num))}},
                     0x54 => println!(),
-                    0x55 => {print!("{}", self.stack.pop()? as f64)}, //print floating point number
+                    0x55 => {print!("{}", f64::from_ne_bytes(self.stack.pop()?.to_ne_bytes()))}, //print floating point number
                     //0x55 => {self.stack.push()} //read chars from stdio
 
 
