@@ -483,8 +483,8 @@ impl Node {
                     0x46 => {self.stack.push(*self.rule.get(*self.rule.get(i+1)? as usize)?); i += 1;}, //push variable to stack
                     0x47 => {let index = *self.rule.get(i+1)? as usize; self.rule[index] = self.stack.pop()?; i += 1;} //pop and write to variable
                     0x48 => {i += *self.rule.get(i + 1)? as usize; i += 1;}, //frame
-                    0x49 => {self.stack.push(*self.rule.get((*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)? + 1) as usize)?); i += 2; println!("{i} Read frame")}, //frame get
-                    0x4A => {let a = (*self.rule.get(i+1)? + *self.rule.get(i+2)? + 1) as usize; let b = self.rule.get_mut(a)?; *b = self.stack.pop()?; i += 2; println!("Wrote data {b} to frame at {a}")}, //frame write
+                    0x49 => {self.stack.push(*self.rule.get((*self.rule.get((i+1) as usize)? + *self.rule.get((i+2) as usize)? + 1) as usize)?); i += 2; println!("{i} Read frame, got data {}", self.stack.last()?)}, //frame get
+                    0x4A => {let a = (*self.rule.get(i+1)? + *self.rule.get(i+2)? + 1) as usize; let b = self.rule.get_mut(a)?; *b = self.stack.pop()?; i += 2; println!("{i} Wrote data {} to frame at {a}", self.rule.get(a)?)}, //frame write
                     //risky operation: 0x48 => { i += self.stack.pop()? as usize }, //jmps //Jump to index at top of stack
                     //risky operation: 0x49 => { if self.stack.pop()? == 0 { i += self.stack.pop()? as usize } }, //jzs //Jump to value 2nd of stack if 1st = 0
 
