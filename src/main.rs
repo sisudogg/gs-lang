@@ -284,7 +284,7 @@ impl Parser {
             "FDIV" => {output.push(0x1D)},
 
             //convert u64 to equivalent f64 and f64 to closest u64
-            //always stored as u64 on stack or in var, make sure to convert
+            //always stored as u64 on stack or in var, make sure to convert or use correct operations
             "ITOF" => output.push(0x1E), //int to float
             "FTOI" => output.push(0x1F), //float to int
 
@@ -299,6 +299,7 @@ impl Parser {
             "SSHL" => output.push(0x25),
             "SFLP" => output.push(0x26),
             "SSUM" => output.push(0x27),
+            "SSEL" => {output.push(0x28); output.push(instructions[1].parse::<u64>()?)}
 
             //this block is the same as the u64 ops because bit positions are equivalent for aligned values
             "SAND" => output.push(0x14),
@@ -458,10 +459,11 @@ impl Node {
                     0x23 => { let a = self.stack.pop()?.to_le_bytes(); let b = self.stack.pop()?.to_le_bytes(); self.stack.push(u64::from_le_bytes({let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[i] / b[i]}; out}))}, //8u8 div
 
                     //simd-ish reorder
-                    0x24 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i+1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
+                    0x24 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i+1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) }, //
                     0x25 => { let a = self.stack.pop()?.to_le_bytes(); let mut out: [u8; 8] = [0; 8]; for i in 0..8 {out[i] = a[(i-1).rem_euclid(8)]}; self.stack.push(u64::from_le_bytes(out)) },
-                    0x26 => { let mut a = self.stack.pop()?.to_le_bytes(); a.reverse(); self.stack.push(u64::from_le_bytes(a))},
-                    0x27 => { let a = self.stack.pop()?.to_le_bytes().iter().sum(); self.stack.push(a)}
+                    0x26 => { let mut a = self.stack.pop()?.to_le_bytes(); a.reverse(); self.stack.push(u64::from_le_bytes(a))},  //flips vector
+                    0x27 => {let mut ctr: u64 = 0; for a in self.stack.pop()?.to_le_bytes().iter() { ctr += *a as u64; }; self.stack.push(ctr)} //sum of vector
+                    0x28 => {let a = self.stack.pop()?.to_le_bytes(); let addr = self.rule.get(i+1)?.rem_euclid(8) as usize; let mut buf = [0u8; 8]; buf[addr] = a[addr]; self.stack.push(u64::from_le_bytes(buf))} //select
 
                     //stack manipulation
                     0x30 => { self.stack.push(*self.rule.get(i+1)?); i += 1;} //push
