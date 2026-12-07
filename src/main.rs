@@ -490,7 +490,7 @@ impl Node {
 
                     //Basic IO operations
                     0x50 => {print!("{}", self.stack.pop()?)},
-                    0x51 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes {println!("{}", num)}},
+                    0x51 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes {print!("{} ", num)}},
                     0x52 => {},
                     0x53 => {let bytes = self.stack.pop()?.to_be_bytes(); for num in bytes { println!("{}", char::from(num))}},
                     0x54 => println!(),
